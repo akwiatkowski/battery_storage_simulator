@@ -102,19 +102,21 @@ def compute_offset(
             f"Low resilience ({thermal_charge.hours_to_16c:.0f}h to 16 C) -> +{boost:.1f}"
         )
 
-    # Compute target offset
-    target_offset = current_offset + offset_delta
+    # Compute target offset from zero (absolute, not relative to current)
+    target_offset = offset_delta
 
     # Apply bounds
     bounds = config.offset_bounds
-    applied = max(bounds.min, min(bounds.max, target_offset))
+    target_offset = max(bounds.min, min(bounds.max, target_offset))
 
-    # Rate limiting
-    change = applied - current_offset
+    # Rate-limit the step toward target
+    change = target_offset - current_offset
     if abs(change) > bounds.max_change_per_cycle:
         applied = current_offset + bounds.max_change_per_cycle * (
             1.0 if change > 0 else -1.0
         )
+    else:
+        applied = target_offset
 
     # Hold time
     action = "adjust"

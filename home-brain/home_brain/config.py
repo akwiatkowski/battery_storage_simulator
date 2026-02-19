@@ -84,7 +84,7 @@ class Config:
     dry_run: bool = True
     log_level: str = "info"
     location: LocationConfig = field(default_factory=LocationConfig)
-    comfort_temp: float = 21.0
+    comfort_temp: float = 22.0
     setback_temp: float = 18.0
     heat_pump: HeatPumpConfig = field(default_factory=HeatPumpConfig)
     spot_price_entity: str = "sensor.spotprice_now"
@@ -168,7 +168,7 @@ def load_config() -> Config:
             longitude=loc.get("longitude", 16.9252),
             timezone=loc.get("timezone", "Europe/Warsaw"),
         ),
-        comfort_temp=raw.get("comfort_temp", 21.0),
+        comfort_temp=raw.get("comfort_temp", 22.0),
         setback_temp=raw.get("setback_temp", 18.0),
         heat_pump=HeatPumpConfig(
             offset_read_entity=hp.get("offset_read_entity", HeatPumpConfig.offset_read_entity),

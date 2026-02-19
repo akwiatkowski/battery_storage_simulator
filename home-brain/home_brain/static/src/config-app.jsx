@@ -9,9 +9,8 @@ function ConfigApp() {
           <h1>Home Brain</h1>
         </div>
         <div class="header-right">
-          <a href="./" class="header-link">
-            Dashboard
-          </a>
+          <a href="control" class="header-link">Control</a>
+          <a href="./" class="header-link">Home</a>
         </div>
       </header>
       <ConfigForm />

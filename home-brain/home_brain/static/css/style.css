@@ -77,6 +77,15 @@ header h1 {
 .badge-warn { background: #fff3cd; color: #856404; }
 .badge-ok { background: #d4edda; color: #155724; }
 .badge-err { background: #f8d7da; color: #721c24; }
+.badge-btn {
+  cursor: pointer;
+  border: 1px solid #64b5f6;
+  background: #e3f2fd;
+  color: #1565c0;
+  transition: background 0.15s;
+}
+.badge-btn:hover { background: #bbdefb; }
+.badge-btn:active { background: #90caf9; }
 
 /* ── Main Layout ── */
 main {
@@ -559,6 +568,120 @@ main {
   color: var(--color-muted);
 }
 
+/* ── Landing Page ── */
+.home-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+}
+.home-header {
+  text-align: center;
+  margin-bottom: 48px;
+}
+.home-header h1 {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.home-subtitle {
+  font-size: 0.95rem;
+  color: var(--color-muted);
+  margin-top: 6px;
+}
+.nav-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  max-width: 640px;
+  width: 100%;
+}
+.nav-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+  background: var(--color-card);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: var(--color-text);
+  transition: all 0.2s ease;
+  cursor: pointer;
+  aspect-ratio: 1;
+}
+.nav-btn:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+.nav-btn-icon {
+  margin-bottom: 14px;
+  color: var(--color-muted);
+  transition: color 0.2s ease;
+}
+.nav-btn-label {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.nav-btn-desc {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+  text-align: center;
+}
+
+/* Button color accents */
+.nav-btn-blue:hover {
+  border-color: var(--color-charge);
+  background: rgba(100, 181, 246, 0.04);
+}
+.nav-btn-blue:hover .nav-btn-icon { color: var(--color-charge); }
+
+.nav-btn-orange:hover {
+  border-color: var(--color-hp);
+  background: rgba(232, 136, 76, 0.04);
+}
+.nav-btn-orange:hover .nav-btn-icon { color: var(--color-hp); }
+
+.nav-btn-green:hover {
+  border-color: var(--color-export);
+  background: rgba(91, 184, 138, 0.04);
+}
+.nav-btn-green:hover .nav-btn-icon { color: var(--color-export); }
+
+/* ── Thermal Stats Grid ── */
+.thermal-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.thermal-stat {
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+.thermal-stat-value {
+  display: block;
+  font-size: 1.4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+.thermal-stat-label {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-muted);
+  margin-top: 2px;
+}
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .rooms-grid { grid-template-columns: repeat(2, 1fr); }
@@ -570,8 +693,13 @@ main {
   .config-grid { grid-template-columns: 1fr 1fr; }
   .factor-name { width: 90px; }
   header { padding: 10px 16px; }
+  .nav-grid { grid-template-columns: repeat(2, 1fr); }
+  .thermal-stats-grid { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 480px) {
   .rooms-grid { grid-template-columns: 1fr; }
   .config-grid { grid-template-columns: 1fr; }
+  .nav-grid { grid-template-columns: 1fr; }
+  .nav-btn { aspect-ratio: auto; padding: 24px 20px; }
+  .thermal-stats-grid { grid-template-columns: repeat(2, 1fr); }
 }

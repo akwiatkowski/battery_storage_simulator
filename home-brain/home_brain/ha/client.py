@@ -2,6 +2,7 @@
 
 import logging
 import os
+from datetime import datetime
 
 import aiohttp
 
@@ -109,6 +110,61 @@ class HAClient:
         else:
             log.error("Unknown domain for offset entity: %s", entity_id)
             return False
+
+    async def get_history(
+        self,
+        entity_ids: list[str],
+        start: datetime,
+        end: datetime | None = None,
+    ) -> dict[str, list[tuple[float, float]]]:
+        """Fetch history for multiple entities. Returns {entity_id: [(timestamp_s, value), ...]}.
+
+        Uses HA REST API: GET /api/history/period/<start>?filter_entity_id=...&end_time=...
+        Only numeric states are included; 'unknown'/'unavailable' are skipped.
+        """
+        session = await self._get_session()
+        start_iso = start.isoformat()
+        entity_filter = ",".join(entity_ids)
+        url = f"{self.base_url}/history/period/{start_iso}?filter_entity_id={entity_filter}&minimal_response&significant_changes_only=0"
+        if end:
+            url += f"&end_time={end.isoformat()}"
+
+        try:
+            async with session.get(url) as resp:
+                if resp.status != 200:
+                    log.warning("Failed to get history: HTTP %d", resp.status)
+                    return {}
+                data = await resp.json()
+        except aiohttp.ClientError as e:
+            log.warning("Failed to get history: %s", e)
+            return {}
+
+        result: dict[str, list[tuple[float, float]]] = {}
+        for entity_history in data:
+            if not entity_history:
+                continue
+            entity_id = entity_history[0].get("entity_id", "")
+            points: list[tuple[float, float]] = []
+            for entry in entity_history:
+                state_val = entry.get("state", "")
+                if state_val in ("unknown", "unavailable", ""):
+                    continue
+                try:
+                    val = float(state_val)
+                except (ValueError, TypeError):
+                    continue
+                # Parse last_changed timestamp
+                lc = entry.get("last_changed", "")
+                if not lc:
+                    continue
+                try:
+                    ts = datetime.fromisoformat(lc).timestamp()
+                except ValueError:
+                    continue
+                points.append((ts, val))
+            if points:
+                result[entity_id] = points
+        return result
 
     async def set_sensor_state(
         self, entity_id: str, state: str, attributes: dict | None = None

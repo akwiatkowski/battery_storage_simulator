@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import math
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import pandas as pd
 from aiohttp import web
 
 if TYPE_CHECKING:
     from ..config import Config
+    from ..rooms.state import RoomState
+    from ..thermal.model import BuildingThermalModel
+    from ..weather.cache import ForecastCache
     from .history import CycleHistory
 
 log = logging.getLogger(__name__)
@@ -20,6 +26,10 @@ def build_routes(
     config: Config,
     history: CycleHistory,
     ws_hub: set,
+    cycle_trigger: asyncio.Event | None = None,
+    thermal_model: BuildingThermalModel | None = None,
+    room_states: list[RoomState] | None = None,
+    weather_cache: ForecastCache | None = None,
 ) -> list[web.RouteDef]:
     """Return list of route definitions for the dashboard API."""
 
@@ -93,12 +103,99 @@ def build_routes(
             })
         return web.json_response(rooms)
 
+    async def trigger_cycle(request: web.Request) -> web.Response:
+        if config.dry_run:
+            return web.json_response({"error": "Cannot trigger cycle in dry run mode"}, status=400)
+        if cycle_trigger is None:
+            return web.json_response({"error": "Trigger not available"}, status=500)
+        cycle_trigger.set()
+        log.info("Manual cycle triggered via web")
+        return web.json_response({"status": "triggered"})
+
+    async def get_thermal(request: web.Request) -> web.Response:
+        """Compute per-room cooling simulation (power outage scenario)."""
+        if thermal_model is None or room_states is None:
+            return web.json_response({"error": "Thermal model not available"}, status=503)
+
+        # Get outdoor temp forecast
+        outdoor_temps_hourly: list[float] = []
+        if weather_cache is not None:
+            try:
+                forecast = await weather_cache.get_forecast(
+                    config.location.latitude, config.location.longitude
+                )
+                if forecast is not None and not forecast.empty:
+                    now_ts = pd.Timestamp.now(tz="UTC")
+                    future = forecast[forecast["timestamp"] >= now_ts].sort_values("timestamp")
+                    outdoor_temps_hourly = future["temperature_2m"].tolist()[:48]
+            except Exception as e:
+                log.warning("Failed to get forecast for thermal API: %s", e)
+
+        # Compute per-room cooling curves
+        rooms = []
+        for rs in room_states:
+            if rs.current_temp is None or rs.is_stale:
+                continue
+
+            curve = thermal_model.power_outage_simulation(
+                rs.current_temp, outdoor_temps_hourly, hours=48
+            )
+
+            # Hours to setback temp
+            hours_to_setback = next(
+                (i for i, t in enumerate(curve) if t <= rs.config.setback_temp),
+                len(curve),
+            )
+
+            rooms.append({
+                "id": rs.config.id,
+                "name": rs.config.name,
+                "floor": rs.config.floor,
+                "current_temp": round(rs.current_temp, 1),
+                "comfort_temp": rs.config.comfort_temp,
+                "setback_temp": rs.config.setback_temp,
+                "hours_to_setback": hours_to_setback,
+                "cooling_curve": [round(t, 2) for t in curve],
+            })
+
+        # Building-level summary
+        valid_temps = [rs.current_temp for rs in room_states if rs.current_temp is not None and not rs.is_stale]
+        avg_temp = sum(valid_temps) / len(valid_temps) if valid_temps else None
+
+        building_curve = []
+        hours_to_16 = 0
+        if avg_temp is not None:
+            building_curve = thermal_model.power_outage_simulation(
+                avg_temp, outdoor_temps_hourly, hours=48
+            )
+            hours_to_16 = next(
+                (i for i, t in enumerate(building_curve) if t <= 16.0),
+                len(building_curve),
+            )
+
+        tau_h = thermal_model.thermal_mass_j / (thermal_model.heat_loss_w_per_c * 3600)
+
+        return web.json_response({
+            "rooms": rooms,
+            "building": {
+                "avg_temp": round(avg_temp, 1) if avg_temp else None,
+                "cooling_curve": [round(t, 2) for t in building_curve],
+                "hours_to_16c": hours_to_16,
+                "tau_h": round(tau_h, 1),
+                "heat_loss_w_per_c": thermal_model.heat_loss_w_per_c,
+                "thermal_mass_kwh_per_c": round(thermal_model.thermal_mass_j / 3.6e6, 2),
+            },
+            "outdoor_forecast": [round(t, 1) for t in outdoor_temps_hourly[:48]],
+        })
+
     return [
         web.get("/api/state", get_state),
         web.get("/api/history", get_history),
         web.get("/api/config", get_config),
         web.get("/api/rooms", get_rooms),
+        web.get("/api/thermal", get_thermal),
         web.post("/api/config", post_config),
+        web.post("/api/trigger-cycle", trigger_cycle),
     ]
 
 

@@ -17,14 +17,19 @@ typecheck:
 	$(PYTHON) -m mypy home_brain/ --ignore-missing-imports
 
 build-web:
+	npx esbuild home_brain/static/src/home-app.jsx --bundle --outfile=home_brain/static/dist/home.js --format=esm --jsx-factory=h --jsx-fragment=Fragment --loader:.jsx=jsx --minify --charset=utf8
 	npx esbuild home_brain/static/src/app.jsx --bundle --outfile=home_brain/static/dist/app.js --format=esm --jsx-factory=h --jsx-fragment=Fragment --loader:.jsx=jsx --minify --charset=utf8
+	npx esbuild home_brain/static/src/thermal-app.jsx --bundle --outfile=home_brain/static/dist/thermal.js --format=esm --jsx-factory=h --jsx-fragment=Fragment --loader:.jsx=jsx --minify --charset=utf8
 	npx esbuild home_brain/static/src/config-app.jsx --bundle --outfile=home_brain/static/dist/config.js --format=esm --jsx-factory=h --jsx-fragment=Fragment --loader:.jsx=jsx --minify --charset=utf8
 
 watch-web:
 	node esbuild.config.mjs --watch
 
 estimate-thermal:
-	$(PYTHON) scripts/estimate_thermal.py --config config.local.json --data-dir ../input/stats
+	$(PYTHON) scripts/estimate_thermal.py
+
+estimate-thermal-dry:
+	$(PYTHON) scripts/estimate_thermal.py --dry-run
 
 deploy: build-web
 	@echo "Packing deployment archive..."

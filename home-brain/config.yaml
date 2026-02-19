@@ -1,7 +1,7 @@
 name: "Home Brain"
 slug: "home_brain"
 description: "Intelligent heating curve controller using weather forecasts, room schedules, and thermal modeling"
-version: "0.1.1"
+version: "0.1.7"
 url: "https://github.com/olek/energy_simulator"
 startup: application
 boot: auto
@@ -28,7 +28,7 @@ options:
     latitude: 52.4064
     longitude: 16.9252
     timezone: "Europe/Warsaw"
-  comfort_temp: 21.0
+  comfort_temp: 22.0
   setback_temp: 18.0
   heat_pump:
     offset_read_entity: "sensor.aquaarea_temperature_offset_value"
@@ -222,3 +222,4 @@ schema:
   cycle_interval_minutes: int
   dry_run: bool
   log_level: str
+  comfort_temp: float

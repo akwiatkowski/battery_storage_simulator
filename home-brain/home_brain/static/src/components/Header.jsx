@@ -30,16 +30,23 @@ const TIMER = "M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M
 const WIFI = "M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01";
 const WIFI_OFF = "M1 1l22 22M16.72 11.06A10.94 10.94 0 0 1 19 12.55M5 12.55a10.94 10.94 0 0 1 5.17-2.39M10.71 5.05A16 16 0 0 1 22.56 9M1.42 9a15.91 15.91 0 0 1 4.7-2.88M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01";
 const HASH = "M4 9h16M4 15h16M10 3L8 21M16 3l-2 18";
+const PLAY = "M5 3l14 9-14 9V3z";
 
 function formatNumber(n) {
   return n != null ? n.toLocaleString() : "—";
 }
 
 export function Header({ dryRun, cycleCount, elapsedS, connected }) {
+  const triggerCycle = () => {
+    fetch("api/trigger-cycle", { method: "POST" })
+      .catch(() => {});
+  };
+
   return (
     <header>
       <div class="header-left">
         <h1>Home Brain</h1>
+        <a href="thermal" class="header-link">Thermal</a>
       </div>
       <div class="header-right">
         {dryRun && (
@@ -47,6 +54,12 @@ export function Header({ dryRun, cycleCount, elapsedS, connected }) {
             <Icon d={EYE} size={12} />
             Simulation
           </span>
+        )}
+        {!dryRun && (
+          <button class="badge badge-btn" onClick={triggerCycle} title="Run cycle now">
+            <Icon d={PLAY} size={12} />
+            Run Cycle
+          </button>
         )}
         <span class="badge">
           <Icon d={HASH} size={12} />

@@ -14,7 +14,9 @@ const common = {
 };
 
 const entries = [
+  { entryPoints: ["home_brain/static/src/home-app.jsx"], outfile: "home_brain/static/dist/home.js" },
   { entryPoints: ["home_brain/static/src/app.jsx"], outfile: "home_brain/static/dist/app.js" },
+  { entryPoints: ["home_brain/static/src/thermal-app.jsx"], outfile: "home_brain/static/dist/thermal.js" },
   { entryPoints: ["home_brain/static/src/config-app.jsx"], outfile: "home_brain/static/dist/config.js" },
 ];
 

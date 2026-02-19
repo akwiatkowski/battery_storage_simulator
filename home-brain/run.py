@@ -43,7 +43,7 @@ def main() -> None:
         stream=sys.stdout,
     )
 
-    logging.info("Home Brain v0.1.1 starting (dry_run=%s)", config.dry_run)
+    logging.info("Home Brain v0.1.7 starting (dry_run=%s)", config.dry_run)
     asyncio.run(run(config, once=once))
 
 

@@ -28,33 +28,63 @@ function Icon({ d, size = 12 }) {
   );
 }
 
-export function DecisionLog({ latest }) {
+function formatTime(timestamp) {
+  const ts = timestamp ? new Date(timestamp * 1000) : new Date();
+  return ts.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+}
+
+function buildEntriesFromHistory(history) {
+  const result = [];
+  let prevOffset = null;
+  for (const snap of history) {
+    if (snap.action === "adjust") {
+      result.push({
+        time: formatTime(snap.timestamp),
+        fromOffset: prevOffset,
+        toOffset: snap.offset,
+        reasons: (snap.reasons || []).slice(0, 3).join("; "),
+      });
+    }
+    if (snap.offset != null) prevOffset = snap.offset;
+  }
+  return result.slice(-MAX_ENTRIES).reverse();
+}
+
+export function DecisionLog({ latest, history = [] }) {
   const [entries, setEntries] = useState([]);
   const prevOffsetRef = useRef(null);
+  const initializedRef = useRef(false);
 
+  // Build initial entries from persisted history
   useEffect(() => {
-    if (!latest || latest.action !== "adjust") {
-      // Track offset even for hold actions
+    if (history.length > 0 && !initializedRef.current) {
+      initializedRef.current = true;
+      const initial = buildEntriesFromHistory(history);
+      setEntries(initial);
+      // Set prevOffset to latest history entry
+      const last = history[history.length - 1];
+      if (last?.offset != null) prevOffsetRef.current = last.offset;
+    }
+  }, [history]);
+
+  // Append new live entries from WebSocket
+  useEffect(() => {
+    if (!latest || !initializedRef.current) {
+      if (latest?.offset != null) prevOffsetRef.current = latest.offset;
+      return;
+    }
+    if (latest.action !== "adjust") {
       if (latest?.offset != null) prevOffsetRef.current = latest.offset;
       return;
     }
 
-    const ts = latest.timestamp
-      ? new Date(latest.timestamp * 1000)
-      : new Date();
-    const time = ts.toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
     const fromOffset = prevOffsetRef.current;
     const toOffset = latest.offset;
     const reasons = (latest.reasons || []).slice(0, 3).join("; ");
-
     prevOffsetRef.current = toOffset;
 
     setEntries((prev) => {
-      const next = [{ time, fromOffset, toOffset, reasons }, ...prev];
+      const next = [{ time: formatTime(latest.timestamp), fromOffset, toOffset, reasons }, ...prev];
       return next.slice(0, MAX_ENTRIES);
     });
   }, [latest]);

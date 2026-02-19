@@ -7,11 +7,11 @@
     "longitude": 16.9252,
     "timezone": "Europe/Warsaw"
   },
-  "comfort_temp": 21.0,
+  "comfort_temp": 22.0,
   "setback_temp": 18.0,
   "heat_pump": {
     "offset_read_entity": "sensor.aquaarea_temperature_offset_value",
-    "offset_write_entity": "climate.aquarea",
+    "offset_write_entity": "climate.panasonic_heat_pump_main_z1_temp",
     "inlet_temp_entity": "sensor.panasonic_heat_pump_main_main_inlet_temp",
     "outlet_temp_entity": "sensor.panasonic_heat_pump_main_main_outlet_temp",
     "outdoor_temp_entity": "sensor.panasonic_heat_pump_main_outside_temp",
@@ -28,8 +28,8 @@
     "min_hold_minutes": 30
   },
   "thermal_params": {
-    "heat_loss_w_per_c": 150.0,
-    "thermal_mass_kwh_per_c": 2.0,
+    "heat_loss_w_per_c": 57.3,
+    "thermal_mass_kwh_per_c": 8.35,
     "pre_heat_buffer_c": 2.0,
     "solar_gain_coefficient": 1.0,
     "wind_cooling_factor": 0.15
@@ -44,7 +44,17 @@
       "comfort_temp": 21.0,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 8, "end_hour": 18, "days": [0, 1, 2, 3, 4]}
+        {
+          "start_hour": 8,
+          "end_hour": 18,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
       ]
     },
     {
@@ -56,7 +66,17 @@
       "comfort_temp": 21.0,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 8, "end_hour": 18, "days": [0, 1, 2, 3, 4]}
+        {
+          "start_hour": 8,
+          "end_hour": 18,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        }
       ]
     },
     {
@@ -69,8 +89,25 @@
       "comfort_temp": 21.0,
       "setback_temp": 18.5,
       "comfort_slots": [
-        {"start_hour": 14, "end_hour": 22, "days": [0, 1, 2, 3, 4]},
-        {"start_hour": 10, "end_hour": 22, "days": [5, 6]}
+        {
+          "start_hour": 14,
+          "end_hour": 22,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "start_hour": 10,
+          "end_hour": 22,
+          "days": [
+            5,
+            6
+          ]
+        }
       ]
     },
     {
@@ -82,7 +119,19 @@
       "comfort_temp": 21.0,
       "setback_temp": 18.5,
       "comfort_slots": [
-        {"start_hour": 7, "end_hour": 22, "days": [0, 1, 2, 3, 4, 5, 6]}
+        {
+          "start_hour": 7,
+          "end_hour": 22,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
       ]
     },
     {
@@ -94,7 +143,19 @@
       "comfort_temp": 19.5,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 19, "end_hour": 8, "days": [0, 1, 2, 3, 4, 5, 6]}
+        {
+          "start_hour": 19,
+          "end_hour": 8,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
       ]
     },
     {
@@ -106,7 +167,19 @@
       "comfort_temp": 19.5,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 19, "end_hour": 8, "days": [0, 1, 2, 3, 4, 5, 6]}
+        {
+          "start_hour": 19,
+          "end_hour": 8,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
       ]
     },
     {
@@ -119,7 +192,19 @@
       "comfort_temp": 19.5,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 21, "end_hour": 7, "days": [0, 1, 2, 3, 4, 5, 6]}
+        {
+          "start_hour": 21,
+          "end_hour": 7,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
       ]
     },
     {
@@ -131,8 +216,32 @@
       "comfort_temp": 22.0,
       "setback_temp": 18.0,
       "comfort_slots": [
-        {"start_hour": 6, "end_hour": 8, "days": [0, 1, 2, 3, 4, 5, 6]},
-        {"start_hour": 18, "end_hour": 22, "days": [0, 1, 2, 3, 4, 5, 6]}
+        {
+          "start_hour": 6,
+          "end_hour": 8,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        },
+        {
+          "start_hour": 18,
+          "end_hour": 22,
+          "days": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ]
+        }
       ]
     }
   ],

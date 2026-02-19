@@ -36,7 +36,12 @@ docker compose up # production build
 ├── battery_optimizer_wasm/    # Rust WASM battery strategy comparison
 │   ├── src/                   # Rust source
 │   └── www/                   # web frontend
+├── home-brain/                # HA addon: intelligent heating curve controller
+│   ├── home_brain/            # Python package (aiohttp + Preact)
+│   ├── scripts/               # thermal parameter estimation
+│   └── tests/                 # pytest suite
 ├── input/                     # shared sensor/price CSV data
+│   ├── stats/                 # HA hourly sensor statistics
 │   └── weather/               # Open-Meteo historical cache (tracked in git)
 ├── docs/                      # all rendered output (plots, graphs)
 │   ├── analysis/              # R-generated plots

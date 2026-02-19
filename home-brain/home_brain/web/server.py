@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from pathlib import Path
@@ -14,6 +15,9 @@ from .api import build_routes
 
 if TYPE_CHECKING:
     from ..config import Config
+    from ..rooms.state import RoomState
+    from ..thermal.model import BuildingThermalModel
+    from ..weather.cache import ForecastCache
     from .history import CycleHistory
 
 log = logging.getLogger(__name__)
@@ -24,17 +28,33 @@ STATIC_DIR = Path(__file__).parent.parent / "static"
 class WebServer:
     """Dashboard web server with WebSocket push."""
 
-    def __init__(self, config: Config, history: CycleHistory) -> None:
+    def __init__(
+        self,
+        config: Config,
+        history: CycleHistory,
+        thermal_model: BuildingThermalModel | None = None,
+        room_states: list[RoomState] | None = None,
+        weather_cache: ForecastCache | None = None,
+    ) -> None:
         self.config = config
         self.history = history
+        self.thermal_model = thermal_model
+        self.room_states = room_states or []
+        self.weather_cache = weather_cache
         self.ws_clients: set[web.WebSocketResponse] = set()
+        self.cycle_trigger = asyncio.Event()
         self._runner: web.AppRunner | None = None
 
     async def start(self) -> None:
         app = web.Application()
 
         # API routes
-        routes = build_routes(self.config, self.history, self.ws_clients)
+        routes = build_routes(
+            self.config, self.history, self.ws_clients, self.cycle_trigger,
+            thermal_model=self.thermal_model,
+            room_states=self.room_states,
+            weather_cache=self.weather_cache,
+        )
         app.add_routes(routes)
 
         # WebSocket endpoint
@@ -43,6 +63,8 @@ class WebServer:
         # Static files
         if STATIC_DIR.is_dir():
             app.router.add_get("/", self._index_handler)
+            app.router.add_get("/control", self._control_handler)
+            app.router.add_get("/thermal", self._thermal_handler)
             app.router.add_get("/config", self._config_handler)
             app.router.add_static("/css", STATIC_DIR / "css")
             app.router.add_static("/js", STATIC_DIR / "js")
@@ -85,6 +107,12 @@ class WebServer:
 
     async def _index_handler(self, request: web.Request) -> web.FileResponse:
         return web.FileResponse(STATIC_DIR / "index.html")
+
+    async def _control_handler(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(STATIC_DIR / "control.html")
+
+    async def _thermal_handler(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(STATIC_DIR / "thermal.html")
 
     async def _config_handler(self, request: web.Request) -> web.FileResponse:
         return web.FileResponse(STATIC_DIR / "config.html")

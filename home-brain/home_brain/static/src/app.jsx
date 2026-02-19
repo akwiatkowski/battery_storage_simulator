@@ -76,7 +76,7 @@ function App() {
           <Suggestions suggestions={latest?.suggestions} />
         </div>
 
-        <DecisionLog latest={latest} />
+        <DecisionLog latest={latest} history={history} />
       </main>
     </div>
   );

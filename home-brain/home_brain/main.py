@@ -3,9 +3,10 @@
 import asyncio
 import json
 import logging
+import math
 import os
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -130,6 +131,9 @@ class CycleState:
             log.warning("Failed to load state: %s", e)
 
 
+_cycles_since_startup = 0
+
+
 async def run_cycle(
     config: Config,
     client: HAClient,
@@ -140,10 +144,12 @@ async def run_cycle(
     history: CycleHistory | None = None,
 ) -> OffsetDecision | None:
     """Execute one control cycle."""
+    global _cycles_since_startup
     now = datetime.now(timezone.utc)
     now_s = now.timestamp()
     start = time.monotonic()
     state.cycle_count += 1
+    _cycles_since_startup += 1
 
     # 1. Read all sensor states from HA
     all_states = await client.get_all_states()
@@ -168,6 +174,16 @@ async def run_cycle(
         config.location.latitude,
         config.location.longitude,
     )
+
+    # 2b. Log forecast quality on first cycle after startup
+    if _cycles_since_startup == 1:
+        if forecast is not None and not forecast.empty:
+            hrs = len(forecast)
+            t_min = forecast["temperature_2m"].min()
+            t_max = forecast["temperature_2m"].max()
+            log.info("Weather forecast: %d hours, %.0f–%.0f°C", hrs, t_min, t_max)
+        else:
+            log.warning("No weather forecast available")
 
     # 3. Update room states
     for rs in room_states:
@@ -205,6 +221,34 @@ async def run_cycle(
         all_states.get(config.weather_sensors.outdoor_temp_entity)
     )
     outdoor_c = outdoor_sensor_temp if outdoor_sensor_temp is not None else outdoor_temp
+
+    # 4a. Log missing sensor data (first cycle after startup, then every 10 cycles)
+    if _cycles_since_startup == 1 or _cycles_since_startup % 10 == 0:
+        missing = []
+        if outdoor_temp is None and outdoor_sensor_temp is None:
+            missing.append("outdoor_temp (HP + weather sensor)")
+        if inlet_temp is None:
+            missing.append(f"inlet_temp ({config.heat_pump.inlet_temp_entity})")
+        if spot_price is None:
+            missing.append(f"spot_price ({config.spot_price_entity})")
+        if pressure is None and config.weather_sensors.pressure_entity:
+            missing.append(f"pressure ({config.weather_sensors.pressure_entity})")
+        if wind_speed is None and config.weather_sensors.wind_speed_entity:
+            missing.append(f"wind_speed ({config.weather_sensors.wind_speed_entity})")
+        stale_rooms = [rs.config.name for rs in room_states if rs.current_temp is None]
+        no_humidity = [rs.config.name for rs in room_states if rs.config.humidity_entity and rs.current_humidity is None]
+        if stale_rooms:
+            missing.append(f"room_temp: {', '.join(stale_rooms)}")
+        if no_humidity:
+            missing.append(f"humidity: {', '.join(no_humidity)}")
+        if missing:
+            log.warning("Missing sensors: %s", "; ".join(missing))
+        else:
+            log.info("All sensors OK (%d rooms, outdoor=%.1f°C, inlet=%s, price=%s)",
+                     len(room_states),
+                     outdoor_c if outdoor_c is not None else 0,
+                     f"{inlet_temp:.1f}°C" if inlet_temp is not None else "N/A",
+                     f"{spot_price:.3f}" if spot_price is not None else "N/A")
 
     # 4b. Update thermal model
     if inlet_temp is not None:
@@ -375,6 +419,164 @@ def _empty_decision(state: CycleState) -> OffsetDecision:
     )
 
 
+async def backfill_history(
+    config: Config,
+    client: HAClient,
+    history: CycleHistory,
+    room_states: list[RoomState],
+) -> None:
+    """Fetch 24h of HA sensor history and backfill CycleHistory with 10-min snapshots.
+
+    Only backfills timestamps older than the oldest existing entry in history.
+    Creates lightweight snapshots (no computed factors/thermal data).
+    """
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(hours=24)
+
+    # Determine cutoff: don't backfill timestamps we already have
+    existing = history.to_list()
+    if existing:
+        oldest_ts = existing[0]["timestamp"]
+        # Only backfill before the oldest existing entry
+        if start.timestamp() >= oldest_ts:
+            log.info("History already covers requested period, skipping backfill")
+            return
+
+    # Collect all entity IDs we want history for
+    entity_ids = []
+    room_temp_entities = {}  # entity_id -> room_id
+    room_hum_entities = {}
+    for rc in config.rooms:
+        entity_ids.append(rc.temp_entity)
+        room_temp_entities[rc.temp_entity] = rc.id
+        if rc.humidity_entity:
+            entity_ids.append(rc.humidity_entity)
+            room_hum_entities[rc.humidity_entity] = rc.id
+
+    entity_ids.append(config.heat_pump.offset_read_entity)
+    entity_ids.append(config.heat_pump.outdoor_temp_entity)
+    entity_ids.append(config.heat_pump.inlet_temp_entity)
+    if config.spot_price_entity:
+        entity_ids.append(config.spot_price_entity)
+    if config.weather_sensors.outdoor_temp_entity:
+        entity_ids.append(config.weather_sensors.outdoor_temp_entity)
+    if config.weather_sensors.pressure_entity:
+        entity_ids.append(config.weather_sensors.pressure_entity)
+
+    # Remove duplicates
+    entity_ids = list(dict.fromkeys(entity_ids))
+
+    log.info("Backfilling history: fetching 24h for %d entities...", len(entity_ids))
+    raw = await client.get_history(entity_ids, start, now)
+    if not raw:
+        log.warning("No history data returned from HA")
+        return
+
+    total_points = sum(len(v) for v in raw.values())
+    log.info("Got %d data points across %d entities", total_points, len(raw))
+
+    # Build room_info lookup (static, same for all snapshots)
+    room_info = {}
+    room_configs = {}
+    for rs in room_states:
+        room_info[rs.config.id] = {
+            "name": rs.config.name,
+            "floor": rs.config.floor,
+            "comfort_temp": rs.config.comfort_temp,
+            "setback_temp": rs.config.setback_temp,
+            "in_comfort": False,  # approximate
+        }
+        room_configs[rs.config.id] = rs.config
+
+    # Helper: interpolate value at a given timestamp from sorted (ts, val) points
+    def interp_at(points: list[tuple[float, float]], ts: float) -> float | None:
+        if not points:
+            return None
+        if ts <= points[0][0]:
+            return points[0][1]
+        if ts >= points[-1][0]:
+            return points[-1][1]
+        # Binary search for bracketing points
+        lo, hi = 0, len(points) - 1
+        while lo < hi - 1:
+            mid = (lo + hi) // 2
+            if points[mid][0] <= ts:
+                lo = mid
+            else:
+                hi = mid
+        # Use nearest (no interpolation for simplicity, sensor data is already stepped)
+        if abs(points[lo][0] - ts) <= abs(points[hi][0] - ts):
+            return points[lo][1]
+        return points[hi][1]
+
+    # Generate 10-min interval timestamps
+    interval_s = config.cycle_interval_minutes * 60
+    slot_start = math.ceil(start.timestamp() / interval_s) * interval_s
+    cutoff_ts = existing[0]["timestamp"] if existing else now.timestamp()
+
+    count = 0
+    snapshots = []
+    ts = slot_start
+    while ts < cutoff_ts:
+        room_temps = {}
+        room_humidities = {}
+        for entity, room_id in room_temp_entities.items():
+            if entity in raw:
+                val = interp_at(raw[entity], ts)
+                if val is not None:
+                    room_temps[room_id] = round(val, 1)
+        for entity, room_id in room_hum_entities.items():
+            if entity in raw:
+                val = interp_at(raw[entity], ts)
+                if val is not None:
+                    room_humidities[room_id] = round(val, 1)
+
+        offset_entity = config.heat_pump.offset_read_entity
+        offset = interp_at(raw.get(offset_entity, []), ts)
+
+        outdoor_entity = config.weather_sensors.outdoor_temp_entity or config.heat_pump.outdoor_temp_entity
+        outdoor = interp_at(raw.get(outdoor_entity, []), ts)
+
+        inlet = interp_at(raw.get(config.heat_pump.inlet_temp_entity, []), ts)
+        price = interp_at(raw.get(config.spot_price_entity, []), ts) if config.spot_price_entity else None
+        pressure = interp_at(raw.get(config.weather_sensors.pressure_entity, []), ts) if config.weather_sensors.pressure_entity else None
+
+        # Only create snapshot if we have at least some room data
+        if room_temps:
+            snap = CycleSnapshot(
+                timestamp=ts,
+                offset=offset if offset is not None else 0.0,
+                target_offset=offset if offset is not None else 0.0,
+                action="hold",
+                thermal_charge_pct=0.0,
+                hours_to_16c=0.0,
+                inlet_temp_c=round(inlet, 1) if inlet is not None else None,
+                inlet_trend_c_per_h=None,
+                room_temps=room_temps,
+                room_humidities=room_humidities,
+                room_info=room_info,
+                pressure_hpa=round(pressure, 1) if pressure is not None else None,
+                outdoor_temp_c=round(outdoor, 1) if outdoor is not None else None,
+                spot_price=round(price, 4) if price is not None else None,
+                factors=[],
+                reasons=[],
+                suggestions=[],
+                elapsed_s=0.0,
+                cycle_count=0,
+            )
+            snapshots.append(snap)
+            count += 1
+
+        ts += interval_s
+
+    if snapshots:
+        # Prepend backfilled snapshots before existing entries
+        history.prepend(snapshots)
+        log.info("Backfilled %d history entries from HA (24h)", count)
+    else:
+        log.warning("No valid snapshots created from HA history")
+
+
 async def run(config: Config, once: bool = False) -> None:
     """Main entry point: initialize and run the control loop."""
     client = HAClient()
@@ -401,9 +603,26 @@ async def run(config: Config, once: bool = False) -> None:
     state_path = data_dir / "state.json"
     state.load(state_path)
 
-    # Web dashboard
-    history = CycleHistory()
-    web_server = WebServer(config, history)
+    # Web dashboard (with persistent history)
+    history_path = data_dir / "history.json"
+    history = CycleHistory(persist_path=history_path)
+    history.load()
+    if len(history) > 0:
+        log.info("Restored %d history entries from %s", len(history), history_path)
+
+    # Backfill history from HA sensor data (fills gaps before persisted entries)
+    try:
+        await backfill_history(config, client, history, room_states)
+        history.save()
+    except Exception as e:
+        log.warning("History backfill failed: %s", e)
+
+    web_server = WebServer(
+        config, history,
+        thermal_model=thermal_model,
+        room_states=room_states,
+        weather_cache=weather_cache,
+    )
     await web_server.start()
 
     interval = config.cycle_interval_minutes * 60
@@ -429,9 +648,10 @@ async def run(config: Config, once: bool = False) -> None:
             if snap is not None:
                 await web_server.broadcast({"type": "cycle", **snap})
 
-            # Persist state
+            # Persist state + history
             try:
                 state.save(state_path)
+                history.save()
             except Exception as e:
                 log.warning("Failed to save state: %s", e)
 
@@ -439,7 +659,13 @@ async def run(config: Config, once: bool = False) -> None:
                 log.info("Single cycle complete, exiting")
                 break
 
-            await asyncio.sleep(interval)
+            # Wait for interval or manual trigger (whichever comes first)
+            web_server.cycle_trigger.clear()
+            try:
+                await asyncio.wait_for(web_server.cycle_trigger.wait(), timeout=interval)
+                log.info("Cycle triggered manually, running now")
+            except asyncio.TimeoutError:
+                pass  # Normal interval elapsed
     finally:
         await web_server.stop()
         await client.close()

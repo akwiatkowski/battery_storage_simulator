@@ -27,19 +27,12 @@ def check_safety(
 
     Returns SafetyOverride with override_offset if a safety check triggers.
     """
-    # Emergency: any room > 25 C -> reduce
-    for rs in room_states:
-        if rs.current_temp is not None and rs.current_temp > 25.0 and rs.in_comfort_period:
-            log.warning(
-                "Safety: %s at %.1f C (>25) -> emergency reduce",
-                rs.config.name,
-                rs.current_temp,
-            )
-            return SafetyOverride(
-                triggered=True,
-                reason=f"{rs.config.name} at {rs.current_temp:.1f} C (>25 C) -> emergency reduce",
-                override_offset=config.offset_bounds.min,
-            )
+    # Disabled: offset changes are too slow to fix temporary spikes.
+    # A -4 offset takes hours to cool, causing undershoot.
+    # TODO: revisit with a gentler, proportional approach.
+    # for rs in room_states:
+    #     if rs.current_temp is not None and rs.current_temp > 25.0 and rs.in_comfort_period:
+    #         ...emergency reduce...
 
     # Emergency: any scheduled room < 16 C -> boost
     for rs in room_states:

@@ -5,7 +5,7 @@ Intelligent heating curve controller for Panasonic heat pump, deployed as a Home
 ## Quick Start
 
 ```bash
-make test             # pytest (80 tests)
+make test             # pytest (89 tests)
 make build-web        # esbuild Preact bundles → static/dist/
 make watch-web        # esbuild watch mode
 make deploy HA_HOST=192.168.10.122  # build + deploy to HA
@@ -36,7 +36,9 @@ make estimate-thermal # estimate thermal params from sensor data
 │       ├── src/             # Preact source (JSX components, hooks, lib)
 │       ├── dist/            # esbuild output (committed for HA deploy)
 │       ├── css/style.css
-│       ├── index.html       # dashboard shell
+│       ├── index.html       # landing page (navigation)
+│       ├── control.html     # dashboard shell (offset, rooms, charts)
+│       ├── thermal.html     # thermal model shell (cooling curves)
 │       └── config.html      # config page shell
 ├── rootfs/                  # s6-overlay service definition
 ├── scripts/                 # estimate_thermal.py
@@ -133,23 +135,45 @@ non-ASCII characters (°C becomes `\u00B0C` literally on page).
 
 ## API Endpoints
 
-- `GET /` — dashboard (Preact app)
+- `GET /` — landing page (navigation buttons)
+- `GET /control` — dashboard (offset, factors, rooms, charts)
+- `GET /thermal` — thermal model (cooling curves, resilience)
 - `GET /config` — config page
 - `GET /ws` — WebSocket (pushes cycle snapshots)
 - `GET /api/state` — latest cycle snapshot
 - `GET /api/history` — 144-entry ring buffer (24h @ 10min)
 - `GET /api/config` — current config JSON
 - `GET /api/rooms` — room configs with sensor IDs and schedules
+- `GET /api/thermal` — per-room cooling simulation (48h power outage)
 - `POST /api/config` — patch config (deep merge)
+- `POST /api/trigger-cycle` — manually trigger a control cycle
 
 ## Tests
 
 ```bash
-make test    # 80 tests, ~0.5s
+make test    # 89 tests, ~0.5s
 ```
 
 Tests cover: thermal model physics, impact factors, offset decisions,
-room schedules (overnight wrapping), weather cache TTL, config deep merge.
+room schedules (overnight wrapping), weather cache TTL, config deep merge,
+history ring buffer, cycle snapshot serialization.
+
+## Thermal Parameter Estimation
+
+`scripts/estimate_thermal.py` estimates building heat_loss and thermal_mass from
+sensor data in `input/stats/`. Uses 3 strategies cross-validated:
+
+1. **Cooling decay** — fits exponential decay when HP is off → tau (time constant)
+2. **Steady-state nighttime** — Q_thermal / delta_T on stable nights → heat_loss
+3. **Regression** — Q_thermal vs delta_T at quasi-steady-state → heat_loss + wind correction
+
+Filters: heating season only (Oct–Apr), excludes cooling mode (water temp < 20°C).
+Updates `default_config.json` thermal_params.
+
+```bash
+make estimate-thermal       # estimate + update config
+make estimate-thermal-dry   # estimate only, don't update
+```
 
 ## Ingress Support
 
