@@ -11,7 +11,8 @@ export PATH := $(MISE_PATHS)$(PATH)
 
 .PHONY: build test lint dev clean \
         docker-build docker-up docker-down \
-        ha-fetch-history fetch-prices train compare load-analysis
+        ha-fetch-history fetch-prices train compare load-analysis \
+        brain-test brain-lint
 
 # ── Build all projects ──────────────────────────────────────────────────────
 
@@ -49,6 +50,14 @@ docker-up:
 
 docker-down:
 	docker compose down
+
+# ── Home Brain ────────────────────────────────────────────────────────────
+
+brain-test:
+	$(MAKE) -C home-brain test
+
+brain-lint:
+	$(MAKE) -C home-brain lint
 
 # ── Clean ───────────────────────────────────────────────────────────────────
 

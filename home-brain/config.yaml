@@ -1,0 +1,224 @@
+name: "Home Brain"
+slug: "home_brain"
+description: "Intelligent heating curve controller using weather forecasts, room schedules, and thermal modeling"
+version: "0.1.1"
+url: "https://github.com/olek/energy_simulator"
+startup: application
+boot: auto
+init: false
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: "mdi:home-thermometer"
+panel_title: "Home Brain"
+ports:
+  8099/tcp: 8099
+ports_description:
+  8099/tcp: "Web dashboard"
+arch:
+  - aarch64
+  - amd64
+map:
+  - data:rw
+options:
+  cycle_interval_minutes: 10
+  dry_run: true
+  log_level: "info"
+  location:
+    latitude: 52.4064
+    longitude: 16.9252
+    timezone: "Europe/Warsaw"
+  comfort_temp: 21.0
+  setback_temp: 18.0
+  heat_pump:
+    offset_read_entity: "sensor.aquaarea_temperature_offset_value"
+    offset_write_entity: "climate.aquarea"
+    inlet_temp_entity: "sensor.panasonic_heat_pump_main_main_inlet_temp"
+    outlet_temp_entity: "sensor.panasonic_heat_pump_main_main_outlet_temp"
+    outdoor_temp_entity: "sensor.panasonic_heat_pump_main_outside_temp"
+    cop_entity: "sensor.panasonic_heat_pump_cop"
+    consumption_entity: "sensor.panasonic_heat_pump_main_heat_power_consumption"
+    z1_target_entity: "sensor.panasonic_heat_pump_main_z1_water_target_temp"
+    max_power_w: 2000
+  spot_price_entity: "sensor.spotprice_now"
+  offset_bounds:
+    min: -4.0
+    max: 4.0
+    max_change_per_cycle: 1.0
+    min_hold_minutes: 30
+  thermal_params:
+    heat_loss_w_per_c: 150.0
+    thermal_mass_kwh_per_c: 2.0
+    pre_heat_buffer_c: 2.0
+    solar_gain_coefficient: 1.0
+    wind_cooling_factor: 0.15
+  rooms:
+    - id: "office1"
+      name: "Office Olek"
+      floor: "ground"
+      temp_entity: "sensor.termometr_olek_z2m_temperature"
+      humidity_entity: "sensor.termometr_olek_z2m_humidity"
+      comfort_temp: 21.0
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 8
+          end_hour: 18
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+    - id: "office2"
+      name: "Office Beata"
+      floor: "ground"
+      temp_entity: "sensor.termometr_beata_z2m_temperature"
+      humidity_entity: "sensor.termometr_beata_z2m_humidity"
+      comfort_temp: 21.0
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 8
+          end_hour: 18
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+    - id: "living"
+      name: "Living Room"
+      floor: "ground"
+      temp_entity: "sensor.unknown_70_ee_50_a9_6a_b8_temperature"
+      humidity_entity: "sensor.unknown_70_ee_50_a9_6a_b8_humidity"
+      co2_entity: "sensor.unknown_70_ee_50_a9_6a_b8_carbon_dioxide"
+      comfort_temp: 21.0
+      setback_temp: 18.5
+      comfort_slots:
+        - start_hour: 14
+          end_hour: 22
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+        - start_hour: 10
+          end_hour: 22
+          days:
+            - 5
+            - 6
+    - id: "kitchen"
+      name: "Kitchen"
+      floor: "ground"
+      temp_entity: "sensor.temperatura_w_kuchni_temperature"
+      humidity_entity: "sensor.temperatura_w_kuchni_humidity"
+      comfort_temp: 21.0
+      setback_temp: 18.5
+      comfort_slots:
+        - start_hour: 7
+          end_hour: 22
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+    - id: "bedroom1"
+      name: "Bedroom Zosia"
+      floor: "first"
+      temp_entity: "sensor.lozeczko_zosii_z2m_temperature"
+      humidity_entity: "sensor.lozeczko_zosii_z2m_humidity"
+      comfort_temp: 19.5
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 19
+          end_hour: 8
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+    - id: "bedroom2"
+      name: "Bedroom Zosia 2"
+      floor: "first"
+      temp_entity: "sensor.temperatura_pokoj_zosi_temperature"
+      humidity_entity: "sensor.temperatura_pokoj_zosi_humidity"
+      comfort_temp: 19.5
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 19
+          end_hour: 8
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+    - id: "bedroom_main"
+      name: "Master Bedroom"
+      floor: "first"
+      temp_entity: "sensor.unknown_70_ee_50_a9_6a_b8_sypialnia_temperature"
+      humidity_entity: "sensor.unknown_70_ee_50_a9_6a_b8_sypialnia_humidity"
+      co2_entity: "sensor.unknown_70_ee_50_a9_6a_b8_sypialnia_carbon_dioxide"
+      comfort_temp: 19.5
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 21
+          end_hour: 7
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+    - id: "bathroom"
+      name: "Bathroom"
+      floor: "first"
+      temp_entity: "sensor.termometr_lazienka_gorna_z2m_temperature"
+      humidity_entity: "sensor.termometr_lazienka_gorna_z2m_humidity"
+      comfort_temp: 22.0
+      setback_temp: 18.0
+      comfort_slots:
+        - start_hour: 6
+          end_hour: 8
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+        - start_hour: 18
+          end_hour: 22
+          days:
+            - 0
+            - 1
+            - 2
+            - 3
+            - 4
+            - 5
+            - 6
+  weather_sensors:
+    pressure_entity: "sensor.unknown_70_ee_50_a9_6a_b8_atmospheric_pressure"
+    wind_speed_entity: "sensor.unknown_70_ee_50_a9_6a_b8_wiatr_zachod_wind_speed"
+    outdoor_temp_entity: "sensor.unknown_70_ee_50_a9_6a_b8_na_zewnatrz_temperature"
+    rain_entity: "sensor.unknown_70_ee_50_a9_6a_b8_deszcz_precipitation"
+  web_port: 8099
+  vacation:
+    enabled: false
+    min_temp: 16.0
+    return_date: ""
+schema:
+  cycle_interval_minutes: int
+  dry_run: bool
+  log_level: str
