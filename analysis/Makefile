@@ -21,7 +21,7 @@ SENTINELS := $(SCRIPTS:.R=.done)
 # Shared library files — if any change, all scripts re-run
 SHARED := helpers/load_data.R helpers/theme.R helpers/helpers.R
 
-.PHONY: all clean 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43
+.PHONY: all clean 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55
 
 all: $(SENTINELS)
 
@@ -76,6 +76,18 @@ scripts/%.done: scripts/%.R $(SHARED)
 41: scripts/41_drier_temperature_impact.done
 42: scripts/42_extreme_temperature_patterns.done
 43: scripts/43_heating_season_deviations.done
+44: scripts/44_yoy_heating_comparison.done
+45: scripts/45_degree_day_regression.done
+46: scripts/46_monthly_cost_waterfall.done
+47: scripts/47_cold_snap_analysis.done
+48: scripts/48_price_weather_nexus.done
+49: scripts/49_thermal_precharging.done
+50: scripts/50_weekday_weekend_profile.done
+51: scripts/51_energy_balance.done
+52: scripts/52_pv_degradation.done
+53: scripts/53_price_regime_detection.done
+54: scripts/54_defrost_humidity.done
+55: scripts/55_cooling_rate_trends.done
 
 clean:
 	rm -rf scripts/*.done
